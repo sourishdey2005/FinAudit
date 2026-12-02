@@ -1,0 +1,337 @@
+{% extends "auditor/base.html" %}
+{% block title %}Workbench · {{ batch.title }}{% endblock %}
+
+{% block extra_head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style>
+  .workbench-header {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: 6px;
+    padding: 1rem 1.35rem;
+    margin-bottom: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+  }
+  .doc-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+  .doc-tab {
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--border-hairline);
+    background: var(--bg-surface);
+    border-radius: 4px;
+    text-decoration: none;
+    color: var(--ink-primary);
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  .doc-tab.active {
+    background: var(--accent-navy);
+    color: #FFFFFF;
+    border-color: var(--accent-navy);
+  }
+
+  .split-pane {
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    gap: 1.25rem;
+    align-items: start;
+  }
+  @media (max-width: 1100px) {
+    .split-pane { grid-template-columns: 1fr; }
+  }
+
+  .pdf-stage {
+    background: #23272D;
+    border-radius: 6px;
+    padding: 1rem;
+    border: 1px solid var(--border-hairline);
+    position: sticky;
+    top: 1rem;
+  }
+  .pdf-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    color: #E2E8F0;
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
+    margin-bottom: 0.75rem;
+  }
+  .canvas-wrapper {
+    position: relative;
+    margin: 0 auto;
+    width: fit-content;
+    box-shadow: 0 12px 28px rgba(0,0,0,0.45);
+  }
+  #pdf-canvas {
+    display: block;
+    max-width: 100%;
+    height: auto;
+  }
+  #bbox-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+  .bbox-rect {
+    position: absolute;
+    border: 2px solid #10B981;
+    background: rgba(16, 185, 129, 0.14);
+    transition: all 0.2s ease;
+  }
+  .bbox-rect.fail {
+    border-color: #EF4444;
+    background: rgba(239, 68, 68, 0.20);
+  }
+  .bbox-rect.amber {
+    border-color: #F59E0B;
+    background: rgba(245, 158, 11, 0.20);
+  }
+  .bbox-rect.highlighted {
+    border-width: 3px;
+    box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.55);
+    z-index: 10;
+  }
+  .bbox-tag {
+    position: absolute;
+    top: -18px;
+    left: -2px;
+    background: #111827;
+    color: #FFFFFF;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 2px;
+    white-space: nowrap;
+  }
+
+  .finding-card {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-left: 4px solid var(--accent-emerald);
+    border-radius: 5px;
+    padding: 1rem 1.15rem;
+    margin-bottom: 0.9rem;
+    cursor: pointer;
+    transition: transform 0.1s ease, box-shadow 0.15s ease;
+  }
+  .finding-card:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.06);
+  }
+  .finding-card.FAIL { border-left-color: var(--accent-crimson); }
+  .finding-card.AMBER { border-left-color: var(--accent-amber); }
+
+  .code-trace {
+    background: #16191D;
+    color: #A7F3D0;
+    font-family: var(--font-mono);
+    font-size: 0.76rem;
+    padding: 0.6rem 0.75rem;
+    border-radius: 4px;
+    margin-top: 0.65rem;
+    overflow-x: auto;
+  }
+  .citation-chip {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    background: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    padding: 0.15rem 0.5rem;
+    border-radius: 3px;
+    margin-right: 0.35rem;
+    margin-top: 0.45rem;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="workbench-header">
+  <div>
+    <div style="font-family: var(--font-mono); font-size: 0.74rem; color: var(--ink-secondary);">
+      AUDIT BATCH #{{ batch.id }} · PII MASKED: {{ active_doc.pii_redactions_count }} SPANS · NIM CALLS: {{ batch.nim_calls_used }}
+    </div>
+    <h1 style="font-family: var(--font-serif); font-size: 1.45rem;">{{ batch.title }}</h1>
+  </div>
+
+  <div style="display: flex; gap: 0.6rem; align-items: center;">
+    <form method="post" action="{% url 'auditor:sign_off_batch' batch.id %}" style="display: flex; gap: 0.5rem;">
+      {% csrf_token %}
+      <button type="submit" name="decision" value="APPROVED" class="btn btn-emerald">Approve & Sign Off</button>
+      <button type="submit" name="decision" value="REJECTED" class="btn btn-crimson">Reject Batch</button>
+    </form>
+  </div>
+</div>
+
+<div class="doc-tabs">
+  {% for doc in documents %}
+    <a href="?doc={{ doc.id }}" class="doc-tab {% if active_doc and doc.id == active_doc.id %}active{% endif %}">
+      {{ doc.original_filename }}
+    </a>
+  {% endfor %}
+</div>
+
+{% if active_doc %}
+<div class="split-pane">
+  <div class="pdf-stage">
+    <div class="pdf-toolbar">
+      <span>SOURCE: {{ active_doc.original_filename }}</span>
+      <div>
+        <button type="button" id="prev-page" class="btn btn-outline" style="padding: 0.2rem 0.6rem; font-size: 0.75rem;">Prev</button>
+        <span style="margin: 0 0.5rem;">Page <strong id="page-num">1</strong> / <span id="page-count">{{ active_doc.page_count }}</span></span>
+        <button type="button" id="next-page" class="btn btn-outline" style="padding: 0.2rem 0.6rem; font-size: 0.75rem;">Next</button>
+      </div>
+    </div>
+    <div class="canvas-wrapper">
+      <canvas id="pdf-canvas"></canvas>
+      <div id="bbox-overlay"></div>
+    </div>
+  </div>
+
+  <div>
+    {% for f in active_doc.findings.all %}
+      <div class="finding-card {{ f.severity }}" onclick="focusFinding({{ f.id }})">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+          <strong style="font-family: var(--font-mono); font-size: 0.82rem;">{{ f.rule_code }}</strong>
+          {% if f.severity == "PASS" %}
+            <span class="badge badge-pass">PASS</span>
+          {% elif f.severity == "FAIL" %}
+            <span class="badge badge-fail">FAIL</span>
+          {% else %}
+            <span class="badge badge-amber">REVIEW</span>
+          {% endif %}
+        </div>
+
+        <div style="font-size: 0.92rem; font-weight: 600;">{{ f.rule_description }}</div>
+
+        <div style="display: flex; gap: 1.25rem; font-family: var(--font-mono); font-size: 0.78rem; margin-top: 0.45rem; color: var(--ink-secondary);">
+          <span>Expected: <strong style="color: var(--ink-primary);">{{ f.expected_value }}</strong></span>
+          <span>Actual: <strong style="color: var(--ink-primary);">{{ f.actual_value }}</strong></span>
+          <span>Delta: <strong>{{ f.delta_value }}</strong></span>
+        </div>
+
+        <div class="code-trace">{{ f.python_trace }}</div>
+
+        {% if f.policy_citation %}
+          <div style="font-size: 0.78rem; color: var(--accent-navy); background: #EEF4FA; padding: 0.45rem 0.65rem; border-radius: 4px; margin-top: 0.5rem;">
+            <strong>ChromaDB Policy Match:</strong> {{ f.policy_citation }}
+          </div>
+        {% endif %}
+
+        <div>
+          {% for cite in f.bbox_citations %}
+            <span class="citation-chip">Page {{ cite.page }} · {{ cite.bbox_id }} ({{ cite.label }})</span>
+          {% endfor %}
+        </div>
+
+        {% if f.severity != "PASS" %}
+          <form method="post" action="{% url 'auditor:review_finding' f.id %}" style="margin-top: 0.65rem; display: flex; gap: 0.4rem;" onclick="event.stopPropagation();">
+            {% csrf_token %}
+            <button type="submit" name="reviewer_status" value="ACCEPTED" class="btn btn-outline" style="padding: 0.25rem 0.6rem; font-size: 0.74rem;">
+              Accept Exception ({{ f.reviewer_status }})
+            </button>
+            <button type="submit" name="reviewer_status" value="DISMISSED" class="btn btn-outline" style="padding: 0.25rem 0.6rem; font-size: 0.74rem;">
+              Dismiss
+            </button>
+          </form>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+</div>
+
+<script>
+  const PDF_URL = "{{ active_doc.file.url }}";
+  const FINDINGS = {{ findings_json|safe }};
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+
+  let pdfDoc = null;
+  let currentPage = 1;
+  let activeFindingId = null;
+  const canvas = document.getElementById("pdf-canvas");
+  const ctx = canvas.getContext("2d");
+  const overlay = document.getElementById("bbox-overlay");
+
+  function renderPage(num) {
+    pdfDoc.getPage(num).then(page => {
+      const viewport = page.getViewport({ scale: 1.35 });
+      canvas.height = viewport.height;
+      canvas.width = viewport.width;
+
+      page.render({ canvasContext: ctx, viewport: viewport }).promise.then(() => {
+        document.getElementById("page-num").textContent = num;
+        drawBoundingBoxes(num);
+      });
+    });
+  }
+
+  function drawBoundingBoxes(pageNum) {
+    overlay.innerHTML = "";
+    FINDINGS.forEach(finding => {
+      (finding.bbox_citations || []).forEach(cite => {
+        if (cite.page !== pageNum || !cite.coords) return;
+        const [x1, y1, x2, y2] = cite.coords;
+        const box = document.createElement("div");
+        box.className = "bbox-rect " + (finding.severity === "FAIL" ? "fail" : (finding.severity === "AMBER" ? "amber" : ""));
+        if (finding.id === activeFindingId) {
+          box.classList.add("highlighted");
+        }
+        box.style.left = (x1 * 100) + "%";
+        box.style.top = (y1 * 100) + "%";
+        box.style.width = ((x2 - x1) * 100) + "%";
+        box.style.height = ((y2 - y1) * 100) + "%";
+
+        const tag = document.createElement("span");
+        tag.className = "bbox-tag";
+        tag.textContent = `${cite.bbox_id}: ${cite.label}`;
+        box.appendChild(tag);
+        overlay.appendChild(box);
+      });
+    });
+  }
+
+  window.focusFinding = function(findingId) {
+    activeFindingId = findingId;
+    const target = FINDINGS.find(f => f.id === findingId);
+    if (target && target.bbox_citations && target.bbox_citations.length > 0) {
+      const targetPage = target.bbox_citations[0].page || 1;
+      if (targetPage !== currentPage) {
+        currentPage = targetPage;
+        renderPage(currentPage);
+      } else {
+        drawBoundingBoxes(currentPage);
+      }
+    }
+  };
+
+  document.getElementById("prev-page").addEventListener("click", () => {
+    if (currentPage <= 1) return;
+    currentPage--;
+    renderPage(currentPage);
+  });
+
+  document.getElementById("next-page").addEventListener("click", () => {
+    if (!pdfDoc || currentPage >= pdfDoc.numPages) return;
+    currentPage++;
+    renderPage(currentPage);
+  });
+
+  pdfjsLib.getDocument(PDF_URL).promise.then(doc => {
+    pdfDoc = doc;
+    document.getElementById("page-count").textContent = doc.numPages;
+    renderPage(1);
+  });
+</script>
+{% endif %}
+{% endblock %}

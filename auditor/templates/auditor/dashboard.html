@@ -1,0 +1,187 @@
+{% extends "auditor/base.html" %}
+{% block title %}Audit Queue · FinAudit-NIM{% endblock %}
+
+{% block extra_head %}
+<style>
+  .grid-layout {
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+  }
+  @media (max-width: 1024px) {
+    .grid-layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: 6px;
+    padding: 1.35rem;
+  }
+  .panel-header {
+    border-bottom: 1px solid var(--border-hairline);
+    padding-bottom: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .panel-title {
+    font-family: var(--font-serif);
+    font-size: 1.2rem;
+    color: var(--ink-primary);
+  }
+  .panel-sub {
+    font-size: 0.82rem;
+    color: var(--ink-secondary);
+  }
+  .form-group { margin-bottom: 1rem; }
+  .form-group label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 0.3rem;
+    color: var(--ink-primary);
+  }
+  .field-input, input[type="text"], input[type="file"], textarea {
+    width: 100%;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border-hairline);
+    border-radius: 4px;
+    font-family: var(--font-sans);
+    font-size: 0.85rem;
+    background: #FAFAF8;
+  }
+  .help-text {
+    font-size: 0.75rem;
+    color: var(--ink-secondary);
+    margin-top: 0.25rem;
+  }
+  table.audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.86rem;
+  }
+  table.audit-table th {
+    text-align: left;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    color: var(--ink-secondary);
+    border-bottom: 2px solid var(--border-hairline);
+    padding: 0.6rem 0.75rem;
+  }
+  table.audit-table td {
+    padding: 0.75rem;
+    border-bottom: 1px solid var(--border-hairline);
+    vertical-align: middle;
+  }
+  .mono { font-family: var(--font-mono); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="grid-layout">
+  <div style="display: flex; flex-direction: column; gap: 1.25rem;">
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">New Forensic Audit Batch</h2>
+        <p class="panel-sub">Extracts spatial bounding boxes locally, masks PII via GLiNER2, and verifies totals in Python Decimal.</p>
+      </div>
+      <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% for field in form %}
+          <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
+            {% if field.errors %}<div style="color: var(--accent-crimson); font-size: 0.78rem;">{{ field.errors }}</div>{% endif %}
+          </div>
+        {% endfor %}
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Run Deterministic Audit Pipeline</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">ChromaDB Compliance Policy Store</h2>
+        <p class="panel-sub">Index GST circulars or vendor rules using <code>nemotron-3.5-embed-1b</code>.</p>
+      </div>
+      <form method="post" action="{% url 'auditor:ingest_policy' %}">
+        {% csrf_token %}
+        <div class="form-group">
+          <label>Policy ID & HSN Prefix</label>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem;">
+            <input type="text" name="policy_id" placeholder="POL-GST-9984" required />
+            <input type="text" name="hsn_prefix" placeholder="9984" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Applicable Tax Rate (%)</label>
+          <input type="text" name="tax_rate" value="18.0" required />
+        </div>
+        <div class="form-group">
+          <label>Compliance Rule Text</label>
+          <textarea name="text" rows="3" placeholder="HSN 9984 telecom & internet services attract 18% GST..." required></textarea>
+        </div>
+        <button type="submit" class="btn btn-outline" style="width: 100%;">Embed & Upsert to ChromaDB</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="panel">
+    <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <h2 class="panel-title">Enterprise Audit & Sign-Off Queue</h2>
+        <p class="panel-sub">Click any batch to inspect clickable PDF bounding-box citations and Python audit traces.</p>
+      </div>
+      <span class="badge badge-pass">ROLE: {{ user_role }}</span>
+    </div>
+
+    <table class="audit-table">
+      <thead>
+        <tr>
+          <th>Batch</th>
+          <th>Docs</th>
+          <th>NIM Calls</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for batch in batches %}
+          <tr>
+            <td>
+              <strong>{{ batch.title }}</strong><br>
+              <span class="mono" style="font-size: 0.74rem; color: var(--ink-secondary);">ID #{{ batch.id }}</span>
+            </td>
+            <td class="mono">{{ batch.documents.count }} PDF(s)</td>
+            <td class="mono">{{ batch.nim_calls_used }} reqs</td>
+            <td>
+              {% if batch.status == "APPROVED" %}
+                <span class="badge badge-pass">APPROVED</span>
+              {% elif batch.status == "NEEDS_REVIEW" %}
+                <span class="badge badge-amber">NEEDS REVIEW</span>
+              {% elif batch.status == "REJECTED" %}
+                <span class="badge badge-fail">REJECTED</span>
+              {% else %}
+                <span class="badge">{{ batch.status }}</span>
+              {% endif %}
+            </td>
+            <td class="mono" style="font-size: 0.78rem;">{{ batch.created_at|date:"Y-m-d H:i" }}</td>
+            <td>
+              <a href="{% url 'auditor:workbench' batch.id %}" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.78rem;">
+                Open Workbench →
+              </a>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" style="text-align: center; padding: 2.5rem; color: var(--ink-secondary);">
+              No audit batches uploaded yet. Upload a CSV ledger and PDF invoice on the left to start.
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

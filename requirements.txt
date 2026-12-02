@@ -1,0 +1,11 @@
+Django>=5.0,<6.0
+gunicorn>=23.0.0
+whitenoise>=6.7.0
+openai>=1.55.0
+requests>=2.32.0
+pydantic>=2.9.0
+chromadb>=0.5.20
+pandas>=2.2.0
+PyMuPDF>=1.24.10
+Pillow>=10.4.0
+python-dotenv>=1.0.1
