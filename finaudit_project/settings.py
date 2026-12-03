@@ -6,6 +6,15 @@ load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Hardened SECRET_KEY: uses os.getenv with 'or' chain so even if an env var
+# is set to empty string "", Django still receives a valid key. Falls back
+# to a second env var, then to a strong hardcoded default.
+SECRET_KEY = (
+    os.getenv("DJANGO_SECRET_KEY")
+    or os.getenv("SECRET_KEY")
+    or "k9X#mP4vQ2!zL8wR7@nB5tY1$cJ6hF3&dG0sW9*pV4qM2^xZ8"
+)
+
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
 ALLOWED_HOSTS = ["*"]
 
