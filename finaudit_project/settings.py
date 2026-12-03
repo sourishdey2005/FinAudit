@@ -75,4 +75,31 @@ NIM_RERANK_URL = "https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rer
 NIM_GLOBAL_RPM_LIMIT = int(os.getenv("NIM_GLOBAL_RPM_LIMIT", "36"))
 NIM_HARD_RPM_CEILING = int(os.getenv("NIM_HARD_RPM_CEILING", "40"))
 REDIS_URL = os.getenv("REDIS_URL", "")
+
+# CSRF Trusted Origins for Render
+CSRF_TRUSTED_ORIGINS = [
+    "https://*.onrender.com",
+]
+
+# Logging configuration to expose 500 tracebacks in Render logs even with DEBUG=False
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": "INFO",
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": "ERROR",
+            "propagate": True,
+        },
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
