@@ -83,7 +83,7 @@
     <section class="panel">
       <div class="panel-header">
         <h2 class="panel-title">New Forensic Audit Batch</h2>
-        <p class="panel-sub">Extracts spatial bounding boxes locally, masks PII via GLiNER2, and verifies totals in Python Decimal.</p>
+        <p class="panel-sub">Extracts spatial bounding boxes locally, masks PII, and verifies totals in Python Decimal.</p>
       </div>
       <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
@@ -95,14 +95,14 @@
             {% if field.errors %}<div style="color: var(--accent-crimson); font-size: 0.78rem;">{{ field.errors }}</div>{% endif %}
           </div>
         {% endfor %}
-        <button type="submit" class="btn btn-primary" style="width: 100%;">Run Deterministic Audit Pipeline</button>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Run Audit Pipeline</button>
       </form>
     </section>
 
     <section class="panel">
       <div class="panel-header">
-        <h2 class="panel-title">ChromaDB Compliance Policy Store</h2>
-        <p class="panel-sub">Index GST circulars or vendor rules using <code>nemotron-3.5-embed-1b</code>.</p>
+        <h2 class="panel-title">Policy Store</h2>
+        <p class="panel-sub">Index compliance rules and vendor guidelines.</p>
       </div>
       <form method="post" action="{% url 'auditor:ingest_policy' %}">
         {% csrf_token %}
@@ -119,9 +119,9 @@
         </div>
         <div class="form-group">
           <label>Compliance Rule Text</label>
-          <textarea name="text" rows="3" placeholder="HSN 9984 telecom & internet services attract 18% GST..." required></textarea>
+          <textarea name="text" rows="3" placeholder="Enter compliance rule text..." required></textarea>
         </div>
-        <button type="submit" class="btn btn-outline" style="width: 100%;">Embed & Upsert to ChromaDB</button>
+        <button type="submit" class="btn btn-outline" style="width: 100%;">Store Policy</button>
       </form>
     </section>
   </div>
@@ -130,7 +130,7 @@
     <div class="panel-header" style="display: flex; justify-content: space-between; align-items: center;">
       <div>
         <h2 class="panel-title">Enterprise Audit & Sign-Off Queue</h2>
-        <p class="panel-sub">Click any batch to inspect clickable PDF bounding-box citations and Python audit traces.</p>
+        <p class="panel-sub">Click any batch to inspect clickable PDF bounding-box citations and audit traces.</p>
       </div>
       <span class="badge badge-pass">ROLE: {{ user_role }}</span>
     </div>
@@ -140,7 +140,7 @@
         <tr>
           <th>Batch</th>
           <th>Docs</th>
-          <th>NIM Calls</th>
+          <th>API Calls</th>
           <th>Status</th>
           <th>Created</th>
           <th>Action</th>

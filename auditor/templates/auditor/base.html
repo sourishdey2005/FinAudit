@@ -69,11 +69,10 @@
       color: #93C5FD;
     }
 
-    .telemetry-pill {
+    .topbar-status {
       display: flex;
       align-items: center;
       gap: 1rem;
-      font-family: var(--font-mono);
       font-size: 0.78rem;
       background: rgba(0, 0, 0, 0.28);
       padding: 0.35rem 0.85rem;
@@ -169,10 +168,9 @@
       <span class="brand-title">FinAudit-NIM</span>
       <span class="brand-tag">Deterministic Compliance Ledger</span>
     </a>
-    <div class="telemetry-pill">
-      <span><span class="pulse-dot"></span> NIM 40-RPM GUARD</span>
-      <span>WINDOW: <strong>{{ quota.used_last_60s }}/{{ quota.soft_limit_rpm }}</strong> RPM</span>
-      <span>VECTOR: <strong>ChromaDB + Embed-1B</strong></span>
+    <div class="topbar-status">
+      <span>Compliance Guard Active</span>
+      <span>WINDOW: <strong>{{ quota.used_last_60s }}/36</strong> RPM</span>
     </div>
   </header>
 
@@ -186,7 +184,7 @@
   </main>
 
   <footer class="site-footer">
-    <span>Hybrid Spatial OCR · Python Decimal Engine · NVIDIA NIM + ChromaDB</span>
+    <span>Hybrid Spatial OCR · Python Decimal Engine</span>
     <span class="creator-credit">Made By Sourish Dey</span>
   </footer>
 </body>
